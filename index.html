@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shapefield – SVG background generator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>Shapefield</h1>
+  <div class="actions">
+    <button id="btn-prev" class="btn" title="Back to the previous variation" disabled>Previous</button>
+    <button id="btn-colours" class="btn" title="Pick a random colour scheme (C)">Colours</button>
+    <button id="btn-random" class="btn primary" title="Generate a new variation (Space)">Randomise</button>
+    <span class="divider" aria-hidden="true"></span>
+    <button id="btn-copy" class="btn" title="Copy the SVG markup">Copy SVG</button>
+    <button id="btn-svg" class="btn" title="Download as SVG">SVG</button>
+    <button id="btn-png" class="btn" title="Download as PNG">PNG</button>
+  </div>
+</header>
+
+<main class="app">
+  <nav id="gens" class="gens" aria-label="Generators"></nav>
+
+  <section class="stage" aria-label="Preview">
+    <div id="preview" class="preview"></div>
+  </section>
+
+  <aside class="panel" aria-label="Settings">
+    <h2>Canvas</h2>
+    <div class="row">
+      <label for="preset">Preset</label>
+      <select id="preset">
+        <option value="900x600">3:2 · 900 × 600</option>
+        <option value="1920x1080">16:9 · 1920 × 1080</option>
+        <option value="1080x1080">1:1 · 1080 × 1080</option>
+        <option value="1080x1920">9:16 · 1080 × 1920</option>
+        <option value="1600x400">4:1 · 1600 × 400</option>
+        <option value="custom">Custom</option>
+      </select>
+    </div>
+    <div class="row two">
+      <label>Width <input id="width" type="number" min="50" max="6000" step="10"></label>
+      <label>Height <input id="height" type="number" min="50" max="6000" step="10"></label>
+    </div>
+    <h2 id="gen-title">Settings</h2>
+    <div id="controls"></div>
+    <button id="btn-reset" class="btn subtle">Reset settings</button>
+  </aside>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
