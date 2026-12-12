@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nocturne — Studio for identity, motion and web</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0b0c; --fg: #ecebe6; --dim: #8a8984; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--fg); font: 400 12px/1.4 Inter, system-ui, sans-serif; }
+  canvas#field { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  a { color: inherit; text-decoration: none; }
+
+  nav.top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+    align-items: center; padding: 20px 28px; z-index: 5; text-transform: uppercase; letter-spacing: .08em;
+    font-size: 10px; font-weight: 500; mix-blend-mode: difference; }
+  nav.top .links { display: flex; gap: 28px; }
+  nav.top a { opacity: .75; transition: opacity .2s; }
+  nav.top a:hover { opacity: 1; }
+  .logo { font-family: 'Instrument Serif', Georgia, serif; font-size: 20px; letter-spacing: 0; text-transform: none; }
+
+  .readout { position: fixed; left: 28px; top: 72px; z-index: 4;
+    font: 10px/1.7 'JetBrains Mono', ui-monospace, monospace; color: var(--dim); pointer-events: none; }
+
+  section { position: relative; z-index: 3; min-height: 100vh; padding: 0 28px; display: flex; align-items: flex-end; }
+  section .inner { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; padding-bottom: 32px; }
+  h1, h2 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; text-transform: uppercase;
+    line-height: .9; letter-spacing: -.01em; }
+  h1 { font-size: clamp(40px, 6.4vw, 112px); max-width: 20ch; }
+  h2 { font-size: clamp(34px, 5vw, 84px); max-width: 16ch; }
+  .list { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; min-width: 200px; }
+  .list li { list-style: none; display: flex; justify-content: space-between; gap: 18px; padding: 3px 0;
+    border-bottom: 1px solid #ffffff14; }
+  .list li span:last-child { color: var(--dim); }
+  .list .all { margin-top: 10px; display: inline-block; border-bottom: 1px solid var(--fg); }
+  p.lede { max-width: 34ch; color: var(--dim); font-size: 13px; }
+  .scroll-hint { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%); z-index: 4;
+    font: 9px 'JetBrains Mono', monospace; color: var(--dim); letter-spacing: .1em; transition: opacity .4s; }
+  footer { position: relative; z-index: 3; padding: 28px; display: flex; justify-content: space-between;
+    font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+  @media (max-width: 720px) {
+    nav.top .links { gap: 14px; }
+    section .inner { flex-direction: column; align-items: flex-start; }
+    .readout { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="field" aria-hidden="true"></canvas>
+
+<nav class="top">
+  <a class="logo" href="#">Nocturne</a>
+  <div class="links"><a href="#work">Work</a><a href="#services">Services</a><a href="#studio">Studio</a><a href="#journal">Journal</a></div>
+  <a href="mailto:hello@example.com">Contact</a>
+</nav>
+
+<div class="readout" id="readout"></div>
+<div class="scroll-hint" id="hint">SCROLL ↓</div>
+
+<section id="hero">
+  <div class="inner">
+    <h1>Independent studio for identity, motion and web.</h1>
+    <ul class="list">
+      <li><span>Arlo — Launch film</span><span>2026</span></li>
+      <li><span>Halden — Rebrand</span><span>2026</span></li>
+      <li><span>Ferro Kitchen — Web</span><span>2025</span></li>
+      <li><span>Savanna Trust — Report</span><span>2025</span></li>
+      <a class="all" href="#work">All work</a>
+    </ul>
+  </div>
+</section>
+
+<section id="work">
+  <div class="inner">
+    <h2>Systems that hold their shape under pressure.</h2>
+    <p class="lede">We build brand systems, motion languages and sites as one piece of work, so nothing gets lost in translation between them.</p>
+  </div>
+</section>
+
+<section id="studio">
+  <div class="inner">
+    <h2>Small team. Long attention span.</h2>
+    <p class="lede">Six people, one room, no account managers. You speak to the ones making the thing.</p>
+  </div>
+</section>
+
+<footer id="journal"><span>© 2026 Nocturne</span><span>hello@example.com</span></footer>
+
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('field');
+const ctx = cv.getContext('2d');
+const readout = document.getElementById('readout');
+const hint = document.getElementById('hint');
+const N = innerWidth < 720 ? 9000 : 18000;
+let W, H, DPR;
+
+/* ---------- target shapes (unit-ish coordinates) ---------- */
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+
+// 1. Soft, lumpy cloud
+function cloud() {
+  const a = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    let x = gauss(), y = gauss(), z = gauss();
+    const r = Math.hypot(x, y, z) || 1;
+    const lump = 1 + 0.18 * Math.sin(3 * x / r) * Math.cos(3 * y / r);
+    const s = 0.75 * lump * Math.pow(Math.random(), 0.35) / r * (0.75 + 0.35 * r);
+    a.set([x * s, y * s * 0.85, z * s], i * 3);
+  }
+  return a;
+}
+
+// Point on the surface of a rounded box (half-sizes hx,hy,hz)
+function boxSurface(hx, hy, hz) {
+  const areas = [hy * hz, hx * hz, hx * hy], tot = areas[0] + areas[1] + areas[2];
+  let r = Math.random() * tot, f = r < areas[0] ? 0 : r < areas[0] + areas[1] ? 1 : 2;
+  const p = [(Math.random() * 2 - 1) * hx, (Math.random() * 2 - 1) * hy, (Math.random() * 2 - 1) * hz];
+  p[f] = (Math.random() < .5 ? -1 : 1) * [hx, hy, hz][f];
+  // round the corners by pulling toward an inner box
+  const ix = hx * .7, iy = hy * .7, iz = hz * .7;
+  const q = [Math.max(-ix, Math.min(ix, p[0])), Math.max(-iy, Math.min(iy, p[1])), Math.max(-iz, Math.min(iz, p[2]))];
+  const d = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], len = Math.hypot(...d) || 1;
+  const rad = Math.min(hx, hy, hz) * .3;
+  return [q[0] + d[0] / len * rad * 1.0 + (Math.random() - .5) * .02,
+          q[1] + d[1] / len * rad * 1.0 + (Math.random() - .5) * .02,
+          q[2] + d[2] / len * rad * 1.0 + (Math.random() - .5) * .02];
+}
+
+// 2. Ring of eight chunky blocks around a square hole
+function blockRing() {
+  const a = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const k = i % 8, ang = k * Math.PI / 4;
+    const corner = k % 2 === 1;
+    const p = corner ? boxSurface(.26, .26, .2) : boxSurface(.2, .3, .2);
+    const R = corner ? .82 : .78;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const x = p[0] * c - p[1] * s + c * R, y = p[0] * s + p[1] * c + s * R;
+    a.set([x, y, p[2]], i * 3);
+  }
+  return a;
+}
+
+// 3. Stacked discs / sliced sphere
+function slices() {
+  const a = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const layer = i % 11, y = (layer - 5) / 5 * .85;
+    const rr = Math.sqrt(Math.max(0, 1 - y * y)) * .9;
+    const t = Math.random() * Math.PI * 2, rad = rr * (Math.random() < .7 ? 1 : Math.sqrt(Math.random()));
+    a.set([Math.cos(t) * rad, y + (Math.random() - .5) * .015, Math.sin(t) * rad], i * 3);
+  }
+  return a;
+}
+
+const shapes = [cloud(), blockRing(), slices()];
+const pos = new Float32Array(N * 3);
+pos.set(shapes[0]);
+const seed = new Float32Array(N).map(() => Math.random());
+
+// Anchors that get coordinate labels
+const anchors = Array.from({ length: 7 }, () => (Math.random() * N) | 0);
+
+/* ---------- input ---------- */
+let mx = 0, my = 0, tmx = 0, tmy = 0, scrollT = 0;
+addEventListener('pointermove', e => { tmx = e.clientX / innerWidth - .5; tmy = e.clientY / innerHeight - .5; });
+function onScroll() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  scrollT = max > 0 ? scrollY / max : 0;
+  hint.style.opacity = scrollY > 40 ? 0 : 1;
+}
+addEventListener('scroll', onScroll, { passive: true });
+
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize);
+resize(); onScroll();
+
+/* ---------- render ---------- */
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const proj = new Float32Array(N * 3);
+
+function frame(ms) {
+  const t = ms * .001;
+  mx += (tmx - mx) * .05; my += (tmy - my) * .05;
+
+  // which pair of shapes are we between?
+  const segs = shapes.length - 1, f = Math.min(scrollT * segs * 1.15, segs - 1e-4);
+  const si = Math.floor(f), k = ease(Math.min(1, (f - si) * 1.25));
+  const A = shapes[si], B = shapes[si + 1];
+
+  const ry = (reduced ? 0 : t * .12) + mx * 1.2, rx = -.35 + my * .8;
+  const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
+  const scale = Math.min(W, H) * .36, ox = W * .5, oy = H * .44;
+
+  ctx.fillStyle = '#0b0b0c';
+  ctx.fillRect(0, 0, W, H);
+
+  const img = ctx.getImageData(0, 0, W * DPR, H * DPR), d = img.data, IW = W * DPR, IH = H * DPR;
+
+  for (let i = 0; i < N; i++) {
+    const j = i * 3;
+    // stagger each particle's morph a little so the change ripples
+    const kk = Math.max(0, Math.min(1, k * 1.4 - seed[i] * .4));
+    const wob = reduced ? 0 : .012 * Math.sin(t * 1.3 + seed[i] * 40);
+    let x = A[j] + (B[j] - A[j]) * kk + wob;
+    let y = A[j + 1] + (B[j + 1] - A[j + 1]) * kk + wob * .7;
+    let z = A[j + 2] + (B[j + 2] - A[j + 2]) * kk;
+    pos[j] += (x - pos[j]) * .12; pos[j + 1] += (y - pos[j + 1]) * .12; pos[j + 2] += (z - pos[j + 2]) * .12;
+    x = pos[j]; y = pos[j + 1]; z = pos[j + 2];
+    // rotate Y then X
+    let X = x * cy + z * sy, Z = -x * sy + z * cy;
+    let Y = y * cx - Z * sx; Z = y * sx + Z * cx;
+    const persp = 2.6 / (2.6 + Z);
+    const px = ox + X * scale * persp, py = oy + Y * scale * persp;
+    proj[j] = px; proj[j + 1] = py; proj[j + 2] = Z;
+    const ix = (px * DPR) | 0, iy = (py * DPR) | 0;
+    if (ix < 0 || iy < 0 || ix >= IW || iy >= IH) continue;
+    const b = (40 + 150 * (1 - (Z + 1) / 2) * (.5 + seed[i] * .5)) | 0;
+    const o = (iy * IW + ix) * 4;
+    d[o] = Math.min(255, d[o] + b); d[o + 1] = Math.min(255, d[o + 1] + b); d[o + 2] = Math.min(255, d[o + 2] + b * .95);
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // labels + leader lines
+  ctx.font = '9px "JetBrains Mono", monospace';
+  ctx.strokeStyle = 'rgba(236,235,230,.35)'; ctx.fillStyle = 'rgba(236,235,230,.7)'; ctx.lineWidth = .6;
+  const hubX = ox - scale * 1.55, hubY = oy - scale * .55;
+  ctx.beginPath(); ctx.arc(hubX, hubY, 2, 0, 7); ctx.fill();
+  anchors.forEach((a, n) => {
+    const j = a * 3, px = proj[j], py = proj[j + 1];
+    ctx.beginPath(); ctx.moveTo(hubX, hubY); ctx.lineTo(px, py); ctx.stroke();
+    ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+    const label = `+${pos[j].toFixed(2)} ${pos[j + 1].toFixed(2)} ${pos[j + 2].toFixed(1)}`.replace(/\+-/g, '−').replace(/ -/g, ' −');
+    if (n < 4) ctx.fillText(label, px + 8, py + 3);
+  });
+
+  readout.innerHTML = `ROT ${(ry % 6.283).toFixed(3)}<br>TILT ${rx.toFixed(3)}<br>FORM ${String(si + 1).padStart(2, '0')}/${String(shapes.length).padStart(2, '0')}<br>PTS ${N}`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
