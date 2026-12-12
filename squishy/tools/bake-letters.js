@@ -1,4 +1,4 @@
-// Renders the balloon title letters to images in squishy/letters/.
+// Renders the balloon title letters and embeds them in squishy/index.html, so the page stays a single file.
 // Run after changing the word or the colours:
 //   node squishy/tools/bake-letters.js SQUISHY "#ff2e88,#ff7a1a,#ffd21f,#6fe832,#16c8ff,#3d5bff,#b04dff"
 // Needs Playwright (npm i playwright) and an internet connection for the Anton font.
@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const WORD = (process.argv[2] || 'SQUISHY').toUpperCase();
 const COLOURS = (process.argv[3] || '#ff2e88,#ff7a1a,#ffd21f,#6fe832,#16c8ff,#3d5bff,#b04dff').split(',');
 const PX = 1000;      // render font size in pixels (the page shows them at ~250–1500px)
-const OUT = path.join(__dirname, '..', 'letters');
+const PAGE = path.join(__dirname, '..', 'index.html');
 
 // The balloon look: puff the letter out, dome it, then light it from the top left (azimuth 225).
 // Sizes are in pixels for a 430px font and get scaled to PX.
@@ -62,9 +62,10 @@ const FILTER = `
       return c.toDataURL('image/webp', .9);
     });
   }, { WORD, COLOURS, PX });
-  fs.mkdirSync(OUT, { recursive: true });
-  for (const f of fs.readdirSync(OUT)) if (/^\d+\.webp$/.test(f)) fs.unlinkSync(path.join(OUT, f));
-  images.forEach((url, i) => fs.writeFileSync(path.join(OUT, `${i}.webp`), Buffer.from(url.split(',')[1], 'base64')));
-  console.log(`Wrote ${images.length} letters for "${WORD}" to ${OUT}`);
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const marker = /\/\*LETTERS\*\/[\s\S]*?\/\*END\*\//;
+  if (!marker.test(html)) throw new Error('Could not find /*LETTERS*/ ... /*END*/ in index.html');
+  fs.writeFileSync(PAGE, html.replace(marker, () => `/*LETTERS*/${JSON.stringify(images)}/*END*/`));
+  console.log(`Embedded ${images.length} letters for "${WORD}" in ${PAGE}`);
   await browser.close();
 })();
