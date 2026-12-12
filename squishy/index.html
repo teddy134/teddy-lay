@@ -26,16 +26,12 @@
   .word { position: absolute; left: 50%; top: 50%; display: flex; align-items: flex-end; gap: .07em; white-space: nowrap;
     font-family: Anton, Impact, sans-serif; text-transform: uppercase; line-height: .8; color: var(--fg);
     font-size: 54vh; transform-origin: 50% 50%; will-change: transform; user-select: none; }
-  /* Balloon letters. Each one is drawn once onto a canvas through the SVG filter #balloon
-     (puff, shading and shine lit from the top left), so animating them costs almost nothing. */
-  .word span { display: inline-block; position: relative; color: var(--c);
+  /* Balloon letters: pre-rendered images (squishy/letters/, made by tools/bake-letters.js),
+     so they look the same in every browser and cost nothing to animate. */
+  .word span { display: inline-block; margin: 0 -.12em;
     transition: transform .5s cubic-bezier(.2, 1.8, .4, 1); transform-origin: 50% 100%;
     animation: float var(--d, 4s) ease-in-out var(--delay, 0s) infinite alternate; }
-  .word span canvas { display: block; }
-  /* Fallback where canvas filters are missing: a glossy gradient fill. */
-  .word:not(.baked) span { padding: 0 .02em;
-    background: radial-gradient(circle at 28% 18%, #fff 0 5%, var(--c) 32%, color-mix(in srgb, var(--c), #000 40%) 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .word img { display: block; height: 1.249em; width: auto; }
   .word span:hover, .word span.boing { transform: scale(1.12, .82); }
   @keyframes float { from { translate: 0 .025em; rotate: -2deg; } to { translate: 0 -.035em; rotate: 2deg; } }
   @media (prefers-reduced-motion: reduce) { .word span { animation: none; } }
@@ -93,35 +89,6 @@
 
 <section class="hero">
   <div class="pin" id="pin">
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-      <filter id="balloon" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
-        <!-- 1. puff the letter out and round its corners -->
-        <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="fat"/>
-        <feGaussianBlur in="fat" stdDeviation="9" result="soft"/>
-        <feComponentTransfer in="soft" result="shape"><feFuncA type="linear" slope="4" intercept="-1.6"/></feComponentTransfer>
-        <!-- 2. a domed height map for the lighting -->
-        <feGaussianBlur in="shape" stdDeviation="16" result="bump"/>
-        <!-- 3. the letter's colour, spread to fill the puffed shape -->
-        <feMorphology in="SourceGraphic" operator="dilate" radius="24" result="paint"/>
-        <feComposite in="paint" in2="shape" operator="in" result="base"/>
-        <!-- 4. soft shading, lit from the top left -->
-        <feDiffuseLighting in="bump" surfaceScale="22" diffuseConstant="1.15" lighting-color="#fff" result="diffuseRaw">
-          <feDistantLight azimuth="225" elevation="38"/>
-        </feDiffuseLighting>
-        <feGaussianBlur in="diffuseRaw" stdDeviation="3" result="diffuse"/>
-        <feBlend in="base" in2="diffuse" mode="multiply" result="shaded"/>
-        <!-- lift the colours back up so they stay vivid -->
-        <feComposite in="shaded" in2="base" operator="arithmetic" k1="0" k2=".75" k3=".45" k4="0" result="vivid"/>
-        <!-- 5. glossy highlight from the same light -->
-        <feSpecularLighting in="bump" surfaceScale="22" specularConstant="1.3" specularExponent="22" lighting-color="#fff" result="specRaw">
-          <feDistantLight azimuth="225" elevation="50"/>
-        </feSpecularLighting>
-        <feGaussianBlur in="specRaw" stdDeviation="2.5" result="spec"/>
-        <feComposite in="spec" in2="shape" operator="in" result="shine"/>
-        <feComposite in="vivid" in2="shine" operator="arithmetic" k1="0" k2="1" k3=".9" k4="0" result="lit"/>
-        <feComposite in="lit" in2="shape" operator="in"/>
-      </filter>
-    </svg>
     <div class="word" id="word" aria-label="Squishy"></div>
 
     <div class="stage" id="stage">
@@ -176,65 +143,20 @@ const pin = document.getElementById('pin');
 const tag = document.getElementById('tag');
 const blobs = ['b1', 'b2', 'b3'].map(id => document.getElementById(id));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const BALLOONS = ['#ff2e88', '#ff7a1a', '#ffd21f', '#6fe832', '#16c8ff', '#3d5bff', '#b04dff'];
 
 // One span per letter so each can squash and float on its own.
+// The images in letters/ must match WORD: re-run tools/bake-letters.js after changing it.
 [...WORD].forEach((ch, i) => {
   const s = document.createElement('span');
-  s.textContent = ch;
-  s.style.setProperty('--c', BALLOONS[i % BALLOONS.length]);
+  const img = new Image();
+  img.src = `letters/${i}.webp`; img.alt = ''; img.decoding = 'async';
+  s.appendChild(img);
   s.style.setProperty('--d', (3.2 + (i * 0.37) % 1.4).toFixed(2) + 's');
   s.style.setProperty('--delay', (-i * 0.6).toFixed(2) + 's');
   word.appendChild(s);
   // pop in one after another on load
   setTimeout(() => { s.classList.add('boing'); setTimeout(() => s.classList.remove('boing'), 260); }, 300 + i * 90);
 });
-
-// ---- Bake each balloon letter onto a canvas ----
-// The filter works in pixels, so its sizes are scaled to the font size and render resolution.
-const BASE = { fat: 6, soft: 9, bump: 16, paint: 24, surf: 22, smooth: 3 };
-function scaleFilter(k) {
-  const f = document.getElementById('balloon');
-  const at = (r, attr, v) => f.querySelector(`[result="${r}"]`).setAttribute(attr, v);
-  at('fat', 'radius', BASE.fat * k); at('soft', 'stdDeviation', BASE.soft * k);
-  at('bump', 'stdDeviation', BASE.bump * k); at('paint', 'radius', BASE.paint * k);
-  at('diffuse', 'stdDeviation', BASE.smooth * k); at('spec', 'stdDeviation', BASE.smooth * .8 * k);
-  f.querySelectorAll('feDiffuseLighting, feSpecularLighting').forEach(el => el.setAttribute('surfaceScale', BASE.surf * k));
-}
-const canFilter = (() => { const c = document.createElement('canvas').getContext('2d');
-  if (!c || !('filter' in c)) return false; c.filter = 'blur(1px)'; return c.filter === 'blur(1px)'; })();
-
-function bake() {
-  if (!canFilter) return;
-  const F = parseFloat(getComputedStyle(word).fontSize);             // CSS px
-  const R = Math.min(3, (devicePixelRatio || 1) * 1.6);               // extra resolution for the scroll zoom
-  const font = `${F * R}px Anton, Impact, sans-serif`;
-  const pad = F * .14;                                                // room for the puff and shadow
-  scaleFilter(F * R / 430);
-  const m = document.createElement('canvas').getContext('2d'); m.font = font;
-  const metrics = [...WORD].map(ch => m.measureText(ch));
-  const asc = Math.max(...metrics.map(t => t.actualBoundingBoxAscent)) / R;
-  const desc = Math.max(...metrics.map(t => t.actualBoundingBoxDescent)) / R;
-  const h = asc + desc + pad * 2;
-  [...word.children].forEach((span, i) => {
-    const w = metrics[i].width / R + pad * 2;
-    const tmp = document.createElement('canvas'); tmp.width = w * R; tmp.height = h * R;
-    const t = tmp.getContext('2d');
-    t.filter = 'url(#balloon)'; t.font = font; t.fillStyle = BALLOONS[i % BALLOONS.length];
-    t.fillText(WORD[i], pad * R, (pad + asc) * R);
-    const c = document.createElement('canvas'); c.width = tmp.width; c.height = tmp.height;
-    c.style.width = w + 'px'; c.style.height = h + 'px'; c.setAttribute('aria-hidden', 'true');
-    const g = c.getContext('2d');
-    g.filter = `drop-shadow(${F * .04 * R}px ${F * .07 * R}px ${F * .05 * R}px rgba(0,0,0,.6))`;
-    g.drawImage(tmp, 0, 0);
-    span.replaceChildren(c);
-    span.style.margin = `0 ${-pad * .85}px`;
-  });
-  word.classList.add('baked');
-}
-let bakeTimer;
-document.fonts.load('100px Anton').then(bake, bake);
-addEventListener('resize', () => { clearTimeout(bakeTimer); bakeTimer = setTimeout(bake, 200); });
 const letters = [...word.children];
 
 let p = 0, mx = 0, my = 0, tmx = 0, tmy = 0;
